@@ -15,12 +15,12 @@ builder.Services.AddOpenApi();
 
 // 2. CONFIGURAR LA INYECCIÓN DE DEPENDENCIAS
 builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
-builder.Services.AddScoped<IExpenseService, ExpenseServices>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
 
 // Connection string y otros servicios se configurarían aquí
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(connectionString, b => b.MigrationsAssembly("Project.Infrastructure")));
+var sqliteConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<ApplicationDbContext>(dbContextOptions =>
+    dbContextOptions.UseSqlite(sqliteConnectionString, sqliteOptions => sqliteOptions.MigrationsAssembly("Project.Infrastructure")));
 
 var app = builder.Build();
 

@@ -1,4 +1,4 @@
-﻿using Project.Application.DTOs;
+using Project.Application.DTOs;
 using Project.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -8,11 +8,11 @@ namespace Project.Application.Interfaces
 {
     public interface IExpenseService
     {
-        void CreateExpense(CreateExpenseDto createExpenseDto);
-        IEnumerable<ExpenseDto> GetHistoryExpenses();
+        void CreateExpense(CreateExpenseDto createExpenseRequest);
+        IEnumerable<ExpenseDto> GetExpenseHistory();
 
-        ExpenseDto? GetExpenseById(int id);
+        ExpenseDto? GetExpenseById(int expenseId);
 
-        void DeleteExpenseById(int id);
+        void DeleteExpenseById(int expenseId);
     }
 }

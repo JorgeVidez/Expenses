@@ -1,4 +1,4 @@
-﻿using Project.Domain.Entities;
+using Project.Domain.Entities;
 using Project.Application.Interfaces;
 using Project.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -7,32 +7,32 @@ namespace Project.Infrastructure.Repositories
 {
     public class ExpenseRepository : IExpenseRepository
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ApplicationDbContext _dbContext;
 
-        public ExpenseRepository(ApplicationDbContext context)
+        public ExpenseRepository(ApplicationDbContext dbContext)
         {
-            _context = context;
+            _dbContext = dbContext;
         }
-        public void AddExpense (Expense expense)
+        public void AddExpense(Expense newExpense)
         {
-            _context.Expenses.Add(expense);
-            _context.SaveChanges();
+            _dbContext.Expenses.Add(newExpense);
+            _dbContext.SaveChanges();
         }
 
         public IEnumerable<Expense> GetAllExpenses()
         {
-            return _context.Expenses.AsNoTracking().ToList();
+            return _dbContext.Expenses.AsNoTracking().ToList();
         }
 
-        public Expense? GetExpenseById(int id)
+        public Expense? GetExpenseById(int expenseId)
         {
-            return _context.Expenses.FirstOrDefault(e => e.Id == id);
+            return _dbContext.Expenses.FirstOrDefault(expense => expense.Id == expenseId);
         }
 
-        public void DeletedExpense(Expense expense)
+        public void DeleteExpense(Expense expenseToDelete)
         {
-            _context.Expenses.Remove(expense);
-            _context.SaveChanges();
+            _dbContext.Expenses.Remove(expenseToDelete);
+            _dbContext.SaveChanges();
         }
     }
 }

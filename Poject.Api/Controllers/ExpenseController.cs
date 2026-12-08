@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Project.Application.DTOs;
 using Project.Application.Interfaces;
 using Project.Domain.Entities;
@@ -22,22 +22,23 @@ namespace Project.Api.Controllers
             [HttpGet]
             public IActionResult GetAll()
             {
-               return Ok(_expenseService.GetHistoryExpenses());
+                var expenseHistory = _expenseService.GetExpenseHistory();
+                return Ok(expenseHistory);
             }
 
             [HttpPost]
-            public IActionResult Create(CreateExpenseDto createExpenseDto)
+            public IActionResult Create(CreateExpenseDto createExpenseRequest)
             {
 
                 try
                 {
-                    _expenseService.CreateExpense(createExpenseDto);
-                    return Ok(createExpenseDto);
+                    _expenseService.CreateExpense(createExpenseRequest);
+                    return Ok(createExpenseRequest);
                 }
-                catch (ArgumentException ex)
+                catch (ArgumentException validationException)
                 {
 
-                    return BadRequest(new { message = ex.Message });
+                    return BadRequest(new { message = validationException.Message });
                 }
                 catch (Exception) 
                 {
@@ -49,28 +50,28 @@ namespace Project.Api.Controllers
 
             }
 
-                [HttpGet("{id}")]
-                public IActionResult Get(int id)
+                [HttpGet("{expenseId}")]
+                public IActionResult GetById(int expenseId)
                 {
-                    var expense = _expenseService.GetExpenseById(id);
-                    if (expense == null)
+                    var foundExpense = _expenseService.GetExpenseById(expenseId);
+                    if (foundExpense == null)
                     {
                         return NotFound();
                     }
-                    return Ok(expense);
+                    return Ok(foundExpense);
                 }
 
-            [HttpDelete("{id}")]
-                public IActionResult Delete(int id)
+            [HttpDelete("{expenseId}")]
+                public IActionResult Delete(int expenseId)
                 {
                     try
                     {
-                        _expenseService.DeleteExpenseById(id);
+                        _expenseService.DeleteExpenseById(expenseId);
                         return Ok();
                     }
-                    catch (KeyNotFoundException ex)
+                    catch (KeyNotFoundException notFoundException)
                     {
-                        return NotFound(new {message = ex.Message});
+                        return NotFound(new { message = notFoundException.Message });
                     }
                     catch(Exception)
                     {
