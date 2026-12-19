@@ -29,6 +29,12 @@ namespace Project.Infrastructure.Repositories
             return _dbContext.Expenses.FirstOrDefault(expense => expense.Id == expenseId);
         }
 
+        public void UpdateExpense(Expense expenseToUpdate)
+        {
+            _dbContext.Expenses.Update(expenseToUpdate);
+            _dbContext.SaveChanges();
+        }
+
         public void DeleteExpense(Expense expenseToDelete)
         {
             _dbContext.Expenses.Remove(expenseToDelete);

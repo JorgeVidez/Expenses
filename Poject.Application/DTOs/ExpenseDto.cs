@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -13,6 +13,8 @@ namespace Project.Application.DTOs
         public decimal Amount { get; set; }
 
         public DateTime Date { get; set; }
+
+        public string Category { get; set; } = string.Empty;
 
     }
 }

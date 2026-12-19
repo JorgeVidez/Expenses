@@ -61,6 +61,28 @@ namespace Project.Api.Controllers
                     return Ok(foundExpense);
                 }
 
+            [HttpPut("{expenseId}")]
+            public IActionResult Update(int expenseId, UpdateExpenseDto updateExpenseRequest)
+            {
+                try
+                {
+                    var updatedExpense = _expenseService.UpdateExpense(expenseId, updateExpenseRequest);
+                    return Ok(updatedExpense);
+                }
+                catch (ArgumentException validationException)
+                {
+                    return BadRequest(new { message = validationException.Message });
+                }
+                catch (KeyNotFoundException notFoundException)
+                {
+                    return NotFound(new { message = notFoundException.Message });
+                }
+                catch (Exception)
+                {
+                    return StatusCode(500, new { message = "An error occurred while updating the expense." });
+                }
+            }
+
             [HttpDelete("{expenseId}")]
                 public IActionResult Delete(int expenseId)
                 {
