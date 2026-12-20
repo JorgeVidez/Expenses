@@ -1,4 +1,5 @@
-using Project.Application.DTOs;
+using Project.Application.DTOs.Requests;
+using Project.Application.DTOs.Responses;
 using Project.Application.Interfaces;
 using Project.Domain.Entities;
 
@@ -12,7 +13,7 @@ namespace Project.Application.Services
             _expenseRepository = expenseRepository;
         }
 
-        public void CreateExpense(CreateExpenseDto createExpenseRequest)
+        public ExpenseDto CreateExpense(CreateExpenseDto createExpenseRequest)
         {
             if (createExpenseRequest.Amount <= 0)
             {
@@ -37,11 +38,18 @@ namespace Project.Application.Services
             };
             _expenseRepository.AddExpense(newExpense);
 
-
+            return new ExpenseDto
+            {
+                Id = newExpense.Id,
+                Amount = newExpense.Amount,
+                Description = newExpense.Description,
+                Date = newExpense.Date,
+                Category = newExpense.Category
+            };
         }
-        public IEnumerable<ExpenseDto> GetExpenseHistory()
+        public IEnumerable<ExpenseDto> GetExpenseHistory(ExpenseFilterDto? filter = null)
         {
-            var storedExpenses = _expenseRepository.GetAllExpenses();
+            var storedExpenses = GetExpensesByFilter(filter);
 
             return storedExpenses.Select(expense => new ExpenseDto
             {
@@ -51,8 +59,50 @@ namespace Project.Application.Services
                 Date = expense.Date,
                 Category = expense.Category
             }).ToList();
+        }
 
+        public ExpenseSummaryDto GetExpenseSummary(ExpenseFilterDto? filter = null)
+        {
+            var matchingExpenses = GetExpensesByFilter(filter).ToList();
 
+            var summaryByCategory = matchingExpenses
+                .GroupBy(expense => expense.Category, StringComparer.OrdinalIgnoreCase)
+                .Select(categoryGroup => new CategorySummaryDto
+                {
+                    Category = categoryGroup.Key,
+                    TotalAmount = categoryGroup.Sum(expense => expense.Amount),
+                    ExpenseCount = categoryGroup.Count()
+                })
+                .OrderByDescending(categorySummary => categorySummary.TotalAmount)
+                .ThenBy(categorySummary => categorySummary.Category, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return new ExpenseSummaryDto
+            {
+                TotalAmount = matchingExpenses.Sum(expense => expense.Amount),
+                TotalCount = matchingExpenses.Count,
+                ByCategory = summaryByCategory
+            };
+        }
+
+        private IEnumerable<Expense> GetExpensesByFilter(ExpenseFilterDto? filter)
+        {
+            if (filter?.From.HasValue == true && filter.To.HasValue && filter.From.Value > filter.To.Value)
+            {
+                throw new ArgumentException("The 'from' date cannot be later than the 'to' date.");
+            }
+
+            var normalizedCategory = string.IsNullOrWhiteSpace(filter?.Category)
+                ? null
+                : filter.Category.Trim();
+
+            var hasActiveFilter = normalizedCategory != null
+                || filter?.From.HasValue == true
+                || filter?.To.HasValue == true;
+
+            return hasActiveFilter
+                ? _expenseRepository.GetFilteredExpenses(normalizedCategory, filter!.From, filter.To)
+                : _expenseRepository.GetAllExpenses();
         }
 
         public ExpenseDto? GetExpenseById(int expenseId)

@@ -1,5 +1,6 @@
 using Moq;
-using Project.Application.DTOs;
+using Project.Application.DTOs.Requests;
+using Project.Application.DTOs.Responses;
 using Project.Application.Interfaces;
 using Project.Application.Services;
 using Project.Domain.Entities;
@@ -58,12 +59,16 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void CreateExpense_WhenRequestHasCategory_SavesExpenseWithTrimmedCategory()
+        public void CreateExpense_WhenRequestHasCategory_SavesExpenseWithTrimmedCategoryAndReturnsDto()
         {
             Expense? capturedExpense = null;
             _expenseRepositoryMock
                 .Setup(repository => repository.AddExpense(It.IsAny<Expense>()))
-                .Callback<Expense>(expense => capturedExpense = expense);
+                .Callback<Expense>(expense =>
+                {
+                    expense.Id = 10;
+                    capturedExpense = expense;
+                });
 
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -73,7 +78,7 @@ namespace Project.Tests.Services
             };
 
             var beforeCall = DateTime.Now;
-            _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
             var afterCall = DateTime.Now;
 
             _expenseRepositoryMock.Verify(
@@ -84,6 +89,12 @@ namespace Project.Tests.Services
             Assert.Equal("Team lunch", capturedExpense.Description);
             Assert.Equal("Food", capturedExpense.Category);
             Assert.InRange(capturedExpense.Date, beforeCall, afterCall);
+
+            Assert.Equal(10, createdExpense.Id);
+            Assert.Equal(42.75m, createdExpense.Amount);
+            Assert.Equal("Team lunch", createdExpense.Description);
+            Assert.Equal("Food", createdExpense.Category);
+            Assert.Equal(capturedExpense.Date, createdExpense.Date);
         }
 
         [Theory]
@@ -104,13 +115,14 @@ namespace Project.Tests.Services
                 Category = emptyCategory
             };
 
-            _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
 
             _expenseRepositoryMock.Verify(
                 repository => repository.AddExpense(It.IsAny<Expense>()),
                 Times.Once);
             Assert.NotNull(capturedExpense);
             Assert.Equal("General", capturedExpense.Category);
+            Assert.Equal("General", createdExpense.Category);
         }
 
         [Fact]

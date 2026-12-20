@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Project.Application.DTOs
+namespace Project.Application.DTOs.Responses
 {
     public class ExpenseDto
     {

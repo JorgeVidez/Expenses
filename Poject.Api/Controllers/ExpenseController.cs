@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using Project.Application.DTOs;
+using Project.Application.DTOs.Requests;
+using Project.Application.DTOs.Responses;
 using Project.Application.Interfaces;
 using Project.Domain.Entities;
 using Project.Infrastructure.Repositories;
@@ -20,10 +21,39 @@ namespace Project.Api.Controllers
             }
 
             [HttpGet]
-            public IActionResult GetAll()
+            public IActionResult GetAll([FromQuery] ExpenseFilterDto filter)
             {
-                var expenseHistory = _expenseService.GetExpenseHistory();
-                return Ok(expenseHistory);
+                try
+                {
+                    var expenseHistory = _expenseService.GetExpenseHistory(filter);
+                    return Ok(expenseHistory);
+                }
+                catch (ArgumentException validationException)
+                {
+                    return BadRequest(new { message = validationException.Message });
+                }
+                catch (Exception)
+                {
+                    return StatusCode(500, new { message = "An error occurred while retrieving expenses." });
+                }
+            }
+
+            [HttpGet("summary")]
+            public IActionResult GetSummary([FromQuery] ExpenseFilterDto filter)
+            {
+                try
+                {
+                    var expenseSummary = _expenseService.GetExpenseSummary(filter);
+                    return Ok(expenseSummary);
+                }
+                catch (ArgumentException validationException)
+                {
+                    return BadRequest(new { message = validationException.Message });
+                }
+                catch (Exception)
+                {
+                    return StatusCode(500, new { message = "An error occurred while calculating the expense summary." });
+                }
             }
 
             [HttpPost]
@@ -32,8 +62,11 @@ namespace Project.Api.Controllers
 
                 try
                 {
-                    _expenseService.CreateExpense(createExpenseRequest);
-                    return Ok(createExpenseRequest);
+                    var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
+                    return CreatedAtAction(
+                        nameof(GetById),
+                        new { expenseId = createdExpense.Id },
+                        createdExpense);
                 }
                 catch (ArgumentException validationException)
                 {

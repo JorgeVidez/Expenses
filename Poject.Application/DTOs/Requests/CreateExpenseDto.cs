@@ -1,8 +1,11 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
 using System.ComponentModel.DataAnnotations;
 
-namespace Project.Application.DTOs
+namespace Project.Application.DTOs.Requests
 {
-    public class UpdateExpenseDto
+    public class CreateExpenseDto
     {
         [Required(ErrorMessage = "The amount is required.")]
         [Range(0.01, double.MaxValue, ErrorMessage = "The amount must be greater than zero.")]
