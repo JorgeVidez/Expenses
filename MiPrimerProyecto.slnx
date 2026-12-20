@@ -6,4 +6,5 @@
   <Project Path="Poject.Application/Project.Application.csproj" />
   <Project Path="Poject.Domain/Project.Domain.csproj" />
   <Project Path="Poject.Infrastructure/Project.Infrastructure.csproj" />
+  <Project Path="Project.Tests/Project.Tests.csproj" />
 </Solution>

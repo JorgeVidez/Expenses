@@ -10,6 +10,8 @@ namespace Project.Application.Interfaces
          
         Expense? GetExpenseById(int expenseId);
 
+        void UpdateExpense(Expense expenseToUpdate);
+
         void DeleteExpense(Expense expenseToDelete);
     }
 }
