@@ -38,7 +38,7 @@ namespace Project.Api.Controllers
                 }
             }
 
-            [HttpGet("summary")]
+            [HttpGet("summary-by-category")]
             public IActionResult GetSummary([FromQuery] ExpenseFilterDto filter)
             {
                 try
