@@ -1,5 +1,3 @@
-﻿using System.Runtime;
-
 namespace Project.Domain.Entities
 {
     public class Expense
