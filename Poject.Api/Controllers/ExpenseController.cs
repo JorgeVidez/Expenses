@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Project.Application.DTOs.Requests;
 using Project.Application.DTOs.Responses;
 using Project.Application.Interfaces;
-using Project.Domain.Entities;
-using Project.Infrastructure.Repositories;
 
 namespace Project.Api.Controllers
 {

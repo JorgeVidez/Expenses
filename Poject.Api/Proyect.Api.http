@@ -1,6 +1,47 @@
 @Project.Api_HostAddress = http://localhost:5227
 
-GET {{Project.Api_HostAddress}}/weatherforecast/
+### Get all expenses
+GET {{Project.Api_HostAddress}}/api/Expense
 Accept: application/json
 
-###
+### Get filtered expenses (by category and date range)
+GET {{Project.Api_HostAddress}}/api/Expense?category=Food&from=2026-01-01&to=2026-12-31
+Accept: application/json
+
+### Get expense summary by category
+GET {{Project.Api_HostAddress}}/api/Expense/summary-by-category
+Accept: application/json
+
+### Get expense summary by category (filtered by date range)
+GET {{Project.Api_HostAddress}}/api/Expense/summary-by-category?from=2026-01-01&to=2026-12-31
+Accept: application/json
+
+### Get expense by ID
+GET {{Project.Api_HostAddress}}/api/Expense/1
+Accept: application/json
+
+### Create a new expense
+POST {{Project.Api_HostAddress}}/api/Expense
+Content-Type: application/json
+Accept: application/json
+
+{
+  "amount": 25.50,
+  "description": "Lunch",
+  "category": "Food"
+}
+
+### Update an existing expense
+PUT {{Project.Api_HostAddress}}/api/Expense/1
+Content-Type: application/json
+Accept: application/json
+
+{
+  "amount": 30.00,
+  "description": "Updated lunch",
+  "category": "Food"
+}
+
+### Delete an expense by ID
+DELETE {{Project.Api_HostAddress}}/api/Expense/1
+Accept: application/json
