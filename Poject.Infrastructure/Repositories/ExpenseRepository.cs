@@ -24,6 +24,37 @@ namespace Project.Infrastructure.Repositories
             return _dbContext.Expenses.AsNoTracking().ToList();
         }
 
+        public IEnumerable<Expense> GetFilteredExpenses(string? category, DateTime? from, DateTime? to)
+        {
+            IQueryable<Expense> expensesQuery = _dbContext.Expenses.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                var normalizedCategory = category.Trim().ToLower();
+                expensesQuery = expensesQuery.Where(expense => expense.Category.ToLower() == normalizedCategory);
+            }
+
+            if (from.HasValue)
+            {
+                expensesQuery = expensesQuery.Where(expense => expense.Date >= from.Value);
+            }
+
+            if (to.HasValue)
+            {
+                if (to.Value.TimeOfDay == TimeSpan.Zero)
+                {
+                    var nextDayStart = to.Value.Date.AddDays(1);
+                    expensesQuery = expensesQuery.Where(expense => expense.Date < nextDayStart);
+                }
+                else
+                {
+                    expensesQuery = expensesQuery.Where(expense => expense.Date <= to.Value);
+                }
+            }
+
+            return expensesQuery.ToList();
+        }
+
         public Expense? GetExpenseById(int expenseId)
         {
             return _dbContext.Expenses.FirstOrDefault(expense => expense.Id == expenseId);

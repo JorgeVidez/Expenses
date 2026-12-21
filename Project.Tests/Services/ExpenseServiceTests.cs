@@ -1,5 +1,6 @@
 using Moq;
-using Project.Application.DTOs;
+using Project.Application.DTOs.Requests;
+using Project.Application.DTOs.Responses;
 using Project.Application.Interfaces;
 using Project.Application.Services;
 using Project.Domain.Entities;
@@ -58,12 +59,16 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void CreateExpense_WhenRequestHasCategory_SavesExpenseWithTrimmedCategory()
+        public void CreateExpense_WhenRequestHasCategory_SavesExpenseWithTrimmedCategoryAndReturnsDto()
         {
             Expense? capturedExpense = null;
             _expenseRepositoryMock
                 .Setup(repository => repository.AddExpense(It.IsAny<Expense>()))
-                .Callback<Expense>(expense => capturedExpense = expense);
+                .Callback<Expense>(expense =>
+                {
+                    expense.Id = 10;
+                    capturedExpense = expense;
+                });
 
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -73,7 +78,7 @@ namespace Project.Tests.Services
             };
 
             var beforeCall = DateTime.Now;
-            _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
             var afterCall = DateTime.Now;
 
             _expenseRepositoryMock.Verify(
@@ -84,6 +89,12 @@ namespace Project.Tests.Services
             Assert.Equal("Team lunch", capturedExpense.Description);
             Assert.Equal("Food", capturedExpense.Category);
             Assert.InRange(capturedExpense.Date, beforeCall, afterCall);
+
+            Assert.Equal(10, createdExpense.Id);
+            Assert.Equal(42.75m, createdExpense.Amount);
+            Assert.Equal("Team lunch", createdExpense.Description);
+            Assert.Equal("Food", createdExpense.Category);
+            Assert.Equal(capturedExpense.Date, createdExpense.Date);
         }
 
         [Theory]
@@ -104,13 +115,14 @@ namespace Project.Tests.Services
                 Category = emptyCategory
             };
 
-            _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
 
             _expenseRepositoryMock.Verify(
                 repository => repository.AddExpense(It.IsAny<Expense>()),
                 Times.Once);
             Assert.NotNull(capturedExpense);
             Assert.Equal("General", capturedExpense.Category);
+            Assert.Equal("General", createdExpense.Category);
         }
 
         [Fact]
@@ -168,6 +180,234 @@ namespace Project.Tests.Services
             var expenseHistory = _expenseService.GetExpenseHistory();
 
             Assert.Empty(expenseHistory);
+        }
+
+        [Fact]
+        public void GetExpenseHistory_WhenFilterHasNoActiveCriteria_CallsGetAllExpenses()
+        {
+            var emptyFilter = new ExpenseFilterDto
+            {
+                Category = "   ",
+                From = null,
+                To = null
+            };
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetAllExpenses())
+                .Returns(new List<Expense>());
+
+            var expenseHistory = _expenseService.GetExpenseHistory(emptyFilter);
+
+            Assert.Empty(expenseHistory);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpenses(),
+                Times.Once);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetFilteredExpenses(
+                    It.IsAny<string?>(),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<DateTime?>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public void GetExpenseHistory_WhenFilterHasCategoryAndDateRange_TrimsCategoryAndCallsGetFilteredExpenses()
+        {
+            var fromDate = new DateTime(2026, 5, 1);
+            var toDate = new DateTime(2026, 5, 31);
+            var recordedDate = new DateTime(2026, 5, 15, 13, 0, 0);
+            var filteredExpenses = new List<Expense>
+            {
+                new Expense
+                {
+                    Id = 4,
+                    Amount = 35.00m,
+                    Description = "Lunch",
+                    Date = recordedDate,
+                    Category = "Food"
+                }
+            };
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetFilteredExpenses("Food", fromDate, toDate))
+                .Returns(filteredExpenses);
+
+            var expenseFilter = new ExpenseFilterDto
+            {
+                Category = "  Food  ",
+                From = fromDate,
+                To = toDate
+            };
+
+            var expenseHistory = _expenseService.GetExpenseHistory(expenseFilter).ToList();
+
+            Assert.Single(expenseHistory);
+            Assert.Equal(4, expenseHistory[0].Id);
+            Assert.Equal(35.00m, expenseHistory[0].Amount);
+            Assert.Equal("Lunch", expenseHistory[0].Description);
+            Assert.Equal(recordedDate, expenseHistory[0].Date);
+            Assert.Equal("Food", expenseHistory[0].Category);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetFilteredExpenses("Food", fromDate, toDate),
+                Times.Once);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpenses(),
+                Times.Never);
+        }
+
+        [Fact]
+        public void GetExpenseHistory_WhenFromDateIsAfterToDate_ThrowsArgumentException()
+        {
+            var invalidFilter = new ExpenseFilterDto
+            {
+                From = new DateTime(2026, 5, 20),
+                To = new DateTime(2026, 5, 10)
+            };
+
+            var exception = Assert.Throws<ArgumentException>(() => _expenseService.GetExpenseHistory(invalidFilter));
+
+            Assert.Equal("The 'from' date cannot be later than the 'to' date.", exception.Message);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpenses(),
+                Times.Never);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetFilteredExpenses(
+                    It.IsAny<string?>(),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<DateTime?>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public void GetExpenseSummary_WhenExpensesExistAcrossCategories_GroupsCaseInsensitivelyAndOrdersByTotalDescending()
+        {
+            var storedExpenses = new List<Expense>
+            {
+                new Expense { Id = 1, Amount = 20.00m, Description = "Bus", Date = new DateTime(2026, 5, 1), Category = "Transport" },
+                new Expense { Id = 2, Amount = 50.00m, Description = "Groceries", Date = new DateTime(2026, 5, 2), Category = "Food" },
+                new Expense { Id = 3, Amount = 30.50m, Description = "Dinner", Date = new DateTime(2026, 5, 3), Category = "food" },
+                new Expense { Id = 4, Amount = 10.00m, Description = "Cable", Date = new DateTime(2026, 5, 4), Category = "Bills" }
+            };
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetAllExpenses())
+                .Returns(storedExpenses);
+
+            var expenseSummary = _expenseService.GetExpenseSummary();
+            var categoriesByTotal = expenseSummary.ByCategory.ToList();
+
+            Assert.Equal(110.50m, expenseSummary.TotalAmount);
+            Assert.Equal(4, expenseSummary.TotalCount);
+            Assert.Equal(3, categoriesByTotal.Count);
+
+            Assert.Equal("Food", categoriesByTotal[0].Category);
+            Assert.Equal(80.50m, categoriesByTotal[0].TotalAmount);
+            Assert.Equal(2, categoriesByTotal[0].ExpenseCount);
+
+            Assert.Equal("Transport", categoriesByTotal[1].Category);
+            Assert.Equal(20.00m, categoriesByTotal[1].TotalAmount);
+            Assert.Equal(1, categoriesByTotal[1].ExpenseCount);
+
+            Assert.Equal("Bills", categoriesByTotal[2].Category);
+            Assert.Equal(10.00m, categoriesByTotal[2].TotalAmount);
+            Assert.Equal(1, categoriesByTotal[2].ExpenseCount);
+        }
+
+        [Fact]
+        public void GetExpenseSummary_WhenCategoriesHaveEqualTotals_OrdersAlphabeticallyByCategory()
+        {
+            var storedExpenses = new List<Expense>
+            {
+                new Expense { Id = 1, Amount = 25.00m, Description = "Taxi", Date = new DateTime(2026, 5, 1), Category = "Transport" },
+                new Expense { Id = 2, Amount = 25.00m, Description = "Electricity", Date = new DateTime(2026, 5, 2), Category = "Bills" }
+            };
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetAllExpenses())
+                .Returns(storedExpenses);
+
+            var expenseSummary = _expenseService.GetExpenseSummary();
+            var categoriesByTotal = expenseSummary.ByCategory.ToList();
+
+            Assert.Equal(2, categoriesByTotal.Count);
+            Assert.Equal("Bills", categoriesByTotal[0].Category);
+            Assert.Equal("Transport", categoriesByTotal[1].Category);
+        }
+
+        [Fact]
+        public void GetExpenseSummary_WhenNoExpensesExist_ReturnsZeroTotalsAndEmptyCategories()
+        {
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetAllExpenses())
+                .Returns(new List<Expense>());
+
+            var expenseSummary = _expenseService.GetExpenseSummary();
+
+            Assert.Equal(0m, expenseSummary.TotalAmount);
+            Assert.Equal(0, expenseSummary.TotalCount);
+            Assert.Empty(expenseSummary.ByCategory);
+        }
+
+        [Fact]
+        public void GetExpenseSummary_WhenFilterIsActive_UsesFilteredExpenses()
+        {
+            var fromDate = new DateTime(2026, 6, 1);
+            var toDate = new DateTime(2026, 6, 30);
+            var filteredExpenses = new List<Expense>
+            {
+                new Expense { Id = 1, Amount = 40.00m, Description = "Lunch", Date = new DateTime(2026, 6, 5), Category = "Food" },
+                new Expense { Id = 2, Amount = 15.00m, Description = "Snack", Date = new DateTime(2026, 6, 10), Category = "Food" }
+            };
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetFilteredExpenses("Food", fromDate, toDate))
+                .Returns(filteredExpenses);
+
+            var expenseFilter = new ExpenseFilterDto
+            {
+                Category = "  Food  ",
+                From = fromDate,
+                To = toDate
+            };
+
+            var expenseSummary = _expenseService.GetExpenseSummary(expenseFilter);
+            var categoriesByTotal = expenseSummary.ByCategory.ToList();
+
+            Assert.Equal(55.00m, expenseSummary.TotalAmount);
+            Assert.Equal(2, expenseSummary.TotalCount);
+            Assert.Single(categoriesByTotal);
+            Assert.Equal("Food", categoriesByTotal[0].Category);
+            Assert.Equal(55.00m, categoriesByTotal[0].TotalAmount);
+            Assert.Equal(2, categoriesByTotal[0].ExpenseCount);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetFilteredExpenses("Food", fromDate, toDate),
+                Times.Once);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpenses(),
+                Times.Never);
+        }
+
+        [Fact]
+        public void GetExpenseSummary_WhenFromDateIsAfterToDate_ThrowsArgumentException()
+        {
+            var invalidFilter = new ExpenseFilterDto
+            {
+                From = new DateTime(2026, 6, 15),
+                To = new DateTime(2026, 6, 1)
+            };
+
+            var exception = Assert.Throws<ArgumentException>(() => _expenseService.GetExpenseSummary(invalidFilter));
+
+            Assert.Equal("The 'from' date cannot be later than the 'to' date.", exception.Message);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpenses(),
+                Times.Never);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetFilteredExpenses(
+                    It.IsAny<string?>(),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<DateTime?>()),
+                Times.Never);
         }
 
         [Fact]
