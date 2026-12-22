@@ -21,7 +21,7 @@ namespace Project.Tests.Services
         [Theory]
         [InlineData(0)]
         [InlineData(-25.50)]
-        public void CreateExpense_WhenAmountIsZeroOrNegative_ThrowsArgumentException(decimal invalidAmount)
+        public async Task CreateExpenseAsync_WhenAmountIsZeroOrNegative_ThrowsArgumentException(decimal invalidAmount)
         {
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -30,18 +30,18 @@ namespace Project.Tests.Services
                 Category = "Food"
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.CreateExpense(createExpenseRequest));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.CreateExpenseAsync(createExpenseRequest));
 
             Assert.Equal("Amount must be greater than zero.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.AddExpense(It.IsAny<Expense>()),
+                repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Theory]
         [InlineData("")]
         [InlineData("   ")]
-        public void CreateExpense_WhenDescriptionIsEmptyOrWhitespace_ThrowsArgumentException(string invalidDescription)
+        public async Task CreateExpenseAsync_WhenDescriptionIsEmptyOrWhitespace_ThrowsArgumentException(string invalidDescription)
         {
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -50,25 +50,26 @@ namespace Project.Tests.Services
                 Category = "Food"
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.CreateExpense(createExpenseRequest));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.CreateExpenseAsync(createExpenseRequest));
 
             Assert.Equal("Description cannot be empty.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.AddExpense(It.IsAny<Expense>()),
+                repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void CreateExpense_WhenRequestHasCategory_SavesExpenseWithTrimmedCategoryAndReturnsDto()
+        public async Task CreateExpenseAsync_WhenRequestHasCategory_SavesExpenseWithTrimmedCategoryAndReturnsDto()
         {
             Expense? capturedExpense = null;
             _expenseRepositoryMock
-                .Setup(repository => repository.AddExpense(It.IsAny<Expense>()))
-                .Callback<Expense>(expense =>
+                .Setup(repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()))
+                .Callback<Expense, CancellationToken>((expense, _) =>
                 {
                     expense.Id = 10;
                     capturedExpense = expense;
-                });
+                })
+                .Returns(Task.CompletedTask);
 
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -78,11 +79,11 @@ namespace Project.Tests.Services
             };
 
             var beforeCall = DateTime.Now;
-            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = await _expenseService.CreateExpenseAsync(createExpenseRequest);
             var afterCall = DateTime.Now;
 
             _expenseRepositoryMock.Verify(
-                repository => repository.AddExpense(It.IsAny<Expense>()),
+                repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Once);
             Assert.NotNull(capturedExpense);
             Assert.Equal(42.75m, capturedExpense.Amount);
@@ -101,12 +102,13 @@ namespace Project.Tests.Services
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void CreateExpense_WhenCategoryIsNullOrWhitespace_DefaultsToGeneral(string? emptyCategory)
+        public async Task CreateExpenseAsync_WhenCategoryIsNullOrWhitespace_DefaultsToGeneral(string? emptyCategory)
         {
             Expense? capturedExpense = null;
             _expenseRepositoryMock
-                .Setup(repository => repository.AddExpense(It.IsAny<Expense>()))
-                .Callback<Expense>(expense => capturedExpense = expense);
+                .Setup(repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()))
+                .Callback<Expense, CancellationToken>((expense, _) => capturedExpense = expense)
+                .Returns(Task.CompletedTask);
 
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -115,10 +117,10 @@ namespace Project.Tests.Services
                 Category = emptyCategory
             };
 
-            var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
+            var createdExpense = await _expenseService.CreateExpenseAsync(createExpenseRequest);
 
             _expenseRepositoryMock.Verify(
-                repository => repository.AddExpense(It.IsAny<Expense>()),
+                repository => repository.AddExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Once);
             Assert.NotNull(capturedExpense);
             Assert.Equal("General", capturedExpense.Category);
@@ -126,7 +128,7 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseHistory_WhenExpensesExist_ReturnsMappedExpenseDtosIncludingCategory()
+        public async Task GetExpenseHistoryAsync_WhenExpensesExist_ReturnsMappedExpenseDtosIncludingCategory()
         {
             var firstDate = new DateTime(2026, 5, 10, 12, 0, 0);
             var secondDate = new DateTime(2026, 5, 11, 18, 30, 0);
@@ -151,10 +153,10 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(storedExpenses);
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(storedExpenses);
 
-            var expenseHistory = _expenseService.GetExpenseHistory().ToList();
+            var expenseHistory = (await _expenseService.GetExpenseHistoryAsync()).ToList();
 
             Assert.Equal(2, expenseHistory.Count);
             Assert.Equal(1, expenseHistory[0].Id);
@@ -171,19 +173,19 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseHistory_WhenNoExpensesExist_ReturnsEmptyCollection()
+        public async Task GetExpenseHistoryAsync_WhenNoExpensesExist_ReturnsEmptyCollection()
         {
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(new List<Expense>());
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Expense>());
 
-            var expenseHistory = _expenseService.GetExpenseHistory();
+            var expenseHistory = await _expenseService.GetExpenseHistoryAsync();
 
             Assert.Empty(expenseHistory);
         }
 
         [Fact]
-        public void GetExpenseHistory_WhenFilterHasNoActiveCriteria_CallsGetAllExpenses()
+        public async Task GetExpenseHistoryAsync_WhenFilterHasNoActiveCriteria_CallsGetAllExpensesAsync()
         {
             var emptyFilter = new ExpenseFilterDto
             {
@@ -193,25 +195,26 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(new List<Expense>());
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Expense>());
 
-            var expenseHistory = _expenseService.GetExpenseHistory(emptyFilter);
+            var expenseHistory = await _expenseService.GetExpenseHistoryAsync(emptyFilter);
 
             Assert.Empty(expenseHistory);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetAllExpenses(),
+                repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()),
                 Times.Once);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetFilteredExpenses(
+                repository => repository.GetFilteredExpensesAsync(
                     It.IsAny<string?>(),
                     It.IsAny<DateTime?>(),
-                    It.IsAny<DateTime?>()),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void GetExpenseHistory_WhenFilterHasCategoryAndDateRange_TrimsCategoryAndCallsGetFilteredExpenses()
+        public async Task GetExpenseHistoryAsync_WhenFilterHasCategoryAndDateRange_TrimsCategoryAndCallsGetFilteredExpensesAsync()
         {
             var fromDate = new DateTime(2026, 5, 1);
             var toDate = new DateTime(2026, 5, 31);
@@ -229,8 +232,8 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetFilteredExpenses("Food", fromDate, toDate))
-                .Returns(filteredExpenses);
+                .Setup(repository => repository.GetFilteredExpensesAsync("Food", fromDate, toDate, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(filteredExpenses);
 
             var expenseFilter = new ExpenseFilterDto
             {
@@ -239,7 +242,7 @@ namespace Project.Tests.Services
                 To = toDate
             };
 
-            var expenseHistory = _expenseService.GetExpenseHistory(expenseFilter).ToList();
+            var expenseHistory = (await _expenseService.GetExpenseHistoryAsync(expenseFilter)).ToList();
 
             Assert.Single(expenseHistory);
             Assert.Equal(4, expenseHistory[0].Id);
@@ -248,15 +251,15 @@ namespace Project.Tests.Services
             Assert.Equal(recordedDate, expenseHistory[0].Date);
             Assert.Equal("Food", expenseHistory[0].Category);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetFilteredExpenses("Food", fromDate, toDate),
+                repository => repository.GetFilteredExpensesAsync("Food", fromDate, toDate, It.IsAny<CancellationToken>()),
                 Times.Once);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetAllExpenses(),
+                repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void GetExpenseHistory_WhenFromDateIsAfterToDate_ThrowsArgumentException()
+        public async Task GetExpenseHistoryAsync_WhenFromDateIsAfterToDate_ThrowsArgumentException()
         {
             var invalidFilter = new ExpenseFilterDto
             {
@@ -264,22 +267,23 @@ namespace Project.Tests.Services
                 To = new DateTime(2026, 5, 10)
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.GetExpenseHistory(invalidFilter));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.GetExpenseHistoryAsync(invalidFilter));
 
             Assert.Equal("The 'from' date cannot be later than the 'to' date.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetAllExpenses(),
+                repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetFilteredExpenses(
+                repository => repository.GetFilteredExpensesAsync(
                     It.IsAny<string?>(),
                     It.IsAny<DateTime?>(),
-                    It.IsAny<DateTime?>()),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void GetExpenseSummary_WhenExpensesExistAcrossCategories_GroupsCaseInsensitivelyAndOrdersByTotalDescending()
+        public async Task GetExpenseSummaryAsync_WhenExpensesExistAcrossCategories_GroupsCaseInsensitivelyAndOrdersByTotalDescending()
         {
             var storedExpenses = new List<Expense>
             {
@@ -290,10 +294,10 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(storedExpenses);
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(storedExpenses);
 
-            var expenseSummary = _expenseService.GetExpenseSummary();
+            var expenseSummary = await _expenseService.GetExpenseSummaryAsync();
             var categoriesByTotal = expenseSummary.ByCategory.ToList();
 
             Assert.Equal(110.50m, expenseSummary.TotalAmount);
@@ -314,7 +318,7 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseSummary_WhenCategoriesHaveEqualTotals_OrdersAlphabeticallyByCategory()
+        public async Task GetExpenseSummaryAsync_WhenCategoriesHaveEqualTotals_OrdersAlphabeticallyByCategory()
         {
             var storedExpenses = new List<Expense>
             {
@@ -323,10 +327,10 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(storedExpenses);
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(storedExpenses);
 
-            var expenseSummary = _expenseService.GetExpenseSummary();
+            var expenseSummary = await _expenseService.GetExpenseSummaryAsync();
             var categoriesByTotal = expenseSummary.ByCategory.ToList();
 
             Assert.Equal(2, categoriesByTotal.Count);
@@ -335,13 +339,13 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseSummary_WhenNoExpensesExist_ReturnsZeroTotalsAndEmptyCategories()
+        public async Task GetExpenseSummaryAsync_WhenNoExpensesExist_ReturnsZeroTotalsAndEmptyCategories()
         {
             _expenseRepositoryMock
-                .Setup(repository => repository.GetAllExpenses())
-                .Returns(new List<Expense>());
+                .Setup(repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Expense>());
 
-            var expenseSummary = _expenseService.GetExpenseSummary();
+            var expenseSummary = await _expenseService.GetExpenseSummaryAsync();
 
             Assert.Equal(0m, expenseSummary.TotalAmount);
             Assert.Equal(0, expenseSummary.TotalCount);
@@ -349,7 +353,7 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseSummary_WhenFilterIsActive_UsesFilteredExpenses()
+        public async Task GetExpenseSummaryAsync_WhenFilterIsActive_UsesFilteredExpenses()
         {
             var fromDate = new DateTime(2026, 6, 1);
             var toDate = new DateTime(2026, 6, 30);
@@ -360,8 +364,8 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetFilteredExpenses("Food", fromDate, toDate))
-                .Returns(filteredExpenses);
+                .Setup(repository => repository.GetFilteredExpensesAsync("Food", fromDate, toDate, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(filteredExpenses);
 
             var expenseFilter = new ExpenseFilterDto
             {
@@ -370,7 +374,7 @@ namespace Project.Tests.Services
                 To = toDate
             };
 
-            var expenseSummary = _expenseService.GetExpenseSummary(expenseFilter);
+            var expenseSummary = await _expenseService.GetExpenseSummaryAsync(expenseFilter);
             var categoriesByTotal = expenseSummary.ByCategory.ToList();
 
             Assert.Equal(55.00m, expenseSummary.TotalAmount);
@@ -380,15 +384,15 @@ namespace Project.Tests.Services
             Assert.Equal(55.00m, categoriesByTotal[0].TotalAmount);
             Assert.Equal(2, categoriesByTotal[0].ExpenseCount);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetFilteredExpenses("Food", fromDate, toDate),
+                repository => repository.GetFilteredExpensesAsync("Food", fromDate, toDate, It.IsAny<CancellationToken>()),
                 Times.Once);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetAllExpenses(),
+                repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void GetExpenseSummary_WhenFromDateIsAfterToDate_ThrowsArgumentException()
+        public async Task GetExpenseSummaryAsync_WhenFromDateIsAfterToDate_ThrowsArgumentException()
         {
             var invalidFilter = new ExpenseFilterDto
             {
@@ -396,22 +400,23 @@ namespace Project.Tests.Services
                 To = new DateTime(2026, 6, 1)
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.GetExpenseSummary(invalidFilter));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.GetExpenseSummaryAsync(invalidFilter));
 
             Assert.Equal("The 'from' date cannot be later than the 'to' date.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetAllExpenses(),
+                repository => repository.GetAllExpensesAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetFilteredExpenses(
+                repository => repository.GetFilteredExpensesAsync(
                     It.IsAny<string?>(),
                     It.IsAny<DateTime?>(),
-                    It.IsAny<DateTime?>()),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void GetExpenseById_WhenExpenseExists_ReturnsMappedExpenseDto()
+        public async Task GetExpenseByIdAsync_WhenExpenseExists_ReturnsMappedExpenseDto()
         {
             var recordedDate = new DateTime(2026, 6, 1, 9, 15, 0);
             var storedExpense = new Expense
@@ -424,10 +429,10 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(7))
-                .Returns(storedExpense);
+                .Setup(repository => repository.GetExpenseByIdAsync(7, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(storedExpense);
 
-            var foundExpense = _expenseService.GetExpenseById(7);
+            var foundExpense = await _expenseService.GetExpenseByIdAsync(7);
 
             Assert.NotNull(foundExpense);
             Assert.Equal(7, foundExpense.Id);
@@ -438,13 +443,13 @@ namespace Project.Tests.Services
         }
 
         [Fact]
-        public void GetExpenseById_WhenExpenseDoesNotExist_ReturnsNull()
+        public async Task GetExpenseByIdAsync_WhenExpenseDoesNotExist_ReturnsNull()
         {
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(99))
-                .Returns((Expense?)null);
+                .Setup(repository => repository.GetExpenseByIdAsync(99, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Expense?)null);
 
-            var foundExpense = _expenseService.GetExpenseById(99);
+            var foundExpense = await _expenseService.GetExpenseByIdAsync(99);
 
             Assert.Null(foundExpense);
         }
@@ -452,7 +457,7 @@ namespace Project.Tests.Services
         [Theory]
         [InlineData(0)]
         [InlineData(-10)]
-        public void UpdateExpense_WhenAmountIsZeroOrNegative_ThrowsArgumentException(decimal invalidAmount)
+        public async Task UpdateExpenseAsync_WhenAmountIsZeroOrNegative_ThrowsArgumentException(decimal invalidAmount)
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -461,21 +466,21 @@ namespace Project.Tests.Services
                 Category = "Food"
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.UpdateExpense(1, updateExpenseRequest));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.UpdateExpenseAsync(1, updateExpenseRequest));
 
             Assert.Equal("Amount must be greater than zero.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.GetExpenseById(It.IsAny<int>()),
+                repository => repository.GetExpenseByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
                 Times.Never);
             _expenseRepositoryMock.Verify(
-                repository => repository.UpdateExpense(It.IsAny<Expense>()),
+                repository => repository.UpdateExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Theory]
         [InlineData("")]
         [InlineData("   ")]
-        public void UpdateExpense_WhenDescriptionIsEmptyOrWhitespace_ThrowsArgumentException(string invalidDescription)
+        public async Task UpdateExpenseAsync_WhenDescriptionIsEmptyOrWhitespace_ThrowsArgumentException(string invalidDescription)
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -484,20 +489,20 @@ namespace Project.Tests.Services
                 Category = "Food"
             };
 
-            var exception = Assert.Throws<ArgumentException>(() => _expenseService.UpdateExpense(1, updateExpenseRequest));
+            var exception = await Assert.ThrowsAsync<ArgumentException>(() => _expenseService.UpdateExpenseAsync(1, updateExpenseRequest));
 
             Assert.Equal("Description cannot be empty.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.UpdateExpense(It.IsAny<Expense>()),
+                repository => repository.UpdateExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void UpdateExpense_WhenExpenseDoesNotExist_ThrowsKeyNotFoundException()
+        public async Task UpdateExpenseAsync_WhenExpenseDoesNotExist_ThrowsKeyNotFoundException()
         {
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(99))
-                .Returns((Expense?)null);
+                .Setup(repository => repository.GetExpenseByIdAsync(99, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Expense?)null);
 
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -506,16 +511,16 @@ namespace Project.Tests.Services
                 Category = "Food"
             };
 
-            var exception = Assert.Throws<KeyNotFoundException>(() => _expenseService.UpdateExpense(99, updateExpenseRequest));
+            var exception = await Assert.ThrowsAsync<KeyNotFoundException>(() => _expenseService.UpdateExpenseAsync(99, updateExpenseRequest));
 
             Assert.Equal("Expense with ID 99 not found.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.UpdateExpense(It.IsAny<Expense>()),
+                repository => repository.UpdateExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
         }
 
         [Fact]
-        public void UpdateExpense_WhenRequestIsValid_UpdatesFieldsPreservesDateAndReturnsDto()
+        public async Task UpdateExpenseAsync_WhenRequestIsValid_UpdatesFieldsPreservesDateAndReturnsDto()
         {
             var originalDate = new DateTime(2026, 4, 20, 14, 0, 0);
             var existingExpense = new Expense
@@ -528,8 +533,8 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(5))
-                .Returns(existingExpense);
+                .Setup(repository => repository.GetExpenseByIdAsync(5, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existingExpense);
 
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -538,10 +543,10 @@ namespace Project.Tests.Services
                 Category = "  Transport  "
             };
 
-            var updatedExpense = _expenseService.UpdateExpense(5, updateExpenseRequest);
+            var updatedExpense = await _expenseService.UpdateExpenseAsync(5, updateExpenseRequest);
 
             _expenseRepositoryMock.Verify(
-                repository => repository.UpdateExpense(existingExpense),
+                repository => repository.UpdateExpenseAsync(existingExpense, It.IsAny<CancellationToken>()),
                 Times.Once);
             Assert.Equal(5, updatedExpense.Id);
             Assert.Equal(18.50m, updatedExpense.Amount);
@@ -554,7 +559,7 @@ namespace Project.Tests.Services
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void UpdateExpense_WhenCategoryIsNullOrWhitespace_DefaultsToGeneral(string? emptyCategory)
+        public async Task UpdateExpenseAsync_WhenCategoryIsNullOrWhitespace_DefaultsToGeneral(string? emptyCategory)
         {
             var originalDate = new DateTime(2026, 4, 20, 14, 0, 0);
             var existingExpense = new Expense
@@ -567,8 +572,8 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(5))
-                .Returns(existingExpense);
+                .Setup(repository => repository.GetExpenseByIdAsync(5, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existingExpense);
 
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -577,17 +582,17 @@ namespace Project.Tests.Services
                 Category = emptyCategory
             };
 
-            var updatedExpense = _expenseService.UpdateExpense(5, updateExpenseRequest);
+            var updatedExpense = await _expenseService.UpdateExpenseAsync(5, updateExpenseRequest);
 
             _expenseRepositoryMock.Verify(
-                repository => repository.UpdateExpense(existingExpense),
+                repository => repository.UpdateExpenseAsync(existingExpense, It.IsAny<CancellationToken>()),
                 Times.Once);
             Assert.Equal("General", updatedExpense.Category);
             Assert.Equal(originalDate, updatedExpense.Date);
         }
 
         [Fact]
-        public void DeleteExpenseById_WhenExpenseExists_DeletesExpense()
+        public async Task DeleteExpenseByIdAsync_WhenExpenseExists_DeletesExpense()
         {
             var existingExpense = new Expense
             {
@@ -599,29 +604,47 @@ namespace Project.Tests.Services
             };
 
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(3))
-                .Returns(existingExpense);
+                .Setup(repository => repository.GetExpenseByIdAsync(3, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(existingExpense);
 
-            _expenseService.DeleteExpenseById(3);
+            await _expenseService.DeleteExpenseByIdAsync(3);
 
             _expenseRepositoryMock.Verify(
-                repository => repository.DeleteExpense(existingExpense),
+                repository => repository.DeleteExpenseAsync(existingExpense, It.IsAny<CancellationToken>()),
                 Times.Once);
         }
 
         [Fact]
-        public void DeleteExpenseById_WhenExpenseDoesNotExist_ThrowsKeyNotFoundException()
+        public async Task DeleteExpenseByIdAsync_WhenExpenseDoesNotExist_ThrowsKeyNotFoundException()
         {
             _expenseRepositoryMock
-                .Setup(repository => repository.GetExpenseById(404))
-                .Returns((Expense?)null);
+                .Setup(repository => repository.GetExpenseByIdAsync(404, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Expense?)null);
 
-            var exception = Assert.Throws<KeyNotFoundException>(() => _expenseService.DeleteExpenseById(404));
+            var exception = await Assert.ThrowsAsync<KeyNotFoundException>(() => _expenseService.DeleteExpenseByIdAsync(404));
 
             Assert.Equal("Expense with ID 404 not found.", exception.Message);
             _expenseRepositoryMock.Verify(
-                repository => repository.DeleteExpense(It.IsAny<Expense>()),
+                repository => repository.DeleteExpenseAsync(It.IsAny<Expense>(), It.IsAny<CancellationToken>()),
                 Times.Never);
+        }
+
+        [Fact]
+        public async Task GetExpenseHistoryAsync_ForwardsCancellationTokenToRepository()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            var cancellationToken = cancellationTokenSource.Token;
+
+            _expenseRepositoryMock
+                .Setup(repository => repository.GetAllExpensesAsync(cancellationToken))
+                .ReturnsAsync(new List<Expense>());
+
+            var expenseHistory = await _expenseService.GetExpenseHistoryAsync(null, cancellationToken);
+
+            Assert.Empty(expenseHistory);
+            _expenseRepositoryMock.Verify(
+                repository => repository.GetAllExpensesAsync(cancellationToken),
+                Times.Once);
         }
     }
 }

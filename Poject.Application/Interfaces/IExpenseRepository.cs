@@ -4,14 +4,14 @@ namespace Project.Application.Interfaces
 {
     public interface IExpenseRepository
     {
-        IEnumerable<Expense> GetAllExpenses();
-        IEnumerable<Expense> GetFilteredExpenses(string? category, DateTime? from, DateTime? to);
-        void AddExpense(Expense newExpense);
+        Task<IEnumerable<Expense>> GetAllExpensesAsync(CancellationToken cancellationToken = default);
+        Task<IEnumerable<Expense>> GetFilteredExpensesAsync(string? category, DateTime? from, DateTime? to, CancellationToken cancellationToken = default);
+        Task AddExpenseAsync(Expense newExpense, CancellationToken cancellationToken = default);
          
-        Expense? GetExpenseById(int expenseId);
+        Task<Expense?> GetExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default);
 
-        void UpdateExpense(Expense expenseToUpdate);
+        Task UpdateExpenseAsync(Expense expenseToUpdate, CancellationToken cancellationToken = default);
 
-        void DeleteExpense(Expense expenseToDelete);
+        Task DeleteExpenseAsync(Expense expenseToDelete, CancellationToken cancellationToken = default);
     }
 }
