@@ -19,7 +19,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetAll_WhenServiceSucceeds_ReturnsOkWithExpenseHistory()
+        public async Task GetAll_WhenServiceSucceeds_ReturnsOkWithExpenseHistory()
         {
             var expenseFilter = new ExpenseFilterDto { Category = "Food" };
             var expectedExpenses = new List<ExpenseDto>
@@ -35,19 +35,19 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseHistory(expenseFilter))
-                .Returns(expectedExpenses);
+                .Setup(service => service.GetExpenseHistoryAsync(expenseFilter, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(expectedExpenses);
 
-            var actionResult = _expenseController.GetAll(expenseFilter);
+            var actionResult = await _expenseController.GetAll(expenseFilter);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult);
             Assert.Equal(200, okResult.StatusCode);
             Assert.Same(expectedExpenses, okResult.Value);
-            _expenseServiceMock.Verify(service => service.GetExpenseHistory(expenseFilter), Times.Once);
+            _expenseServiceMock.Verify(service => service.GetExpenseHistoryAsync(expenseFilter, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public void GetAll_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
+        public async Task GetAll_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
         {
             var invalidFilter = new ExpenseFilterDto
             {
@@ -56,10 +56,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseHistory(invalidFilter))
-                .Throws(new ArgumentException("The 'from' date cannot be later than the 'to' date."));
+                .Setup(service => service.GetExpenseHistoryAsync(invalidFilter, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ArgumentException("The 'from' date cannot be later than the 'to' date."));
 
-            var actionResult = _expenseController.GetAll(invalidFilter);
+            var actionResult = await _expenseController.GetAll(invalidFilter);
 
             var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult);
             Assert.Equal(400, badRequestResult.StatusCode);
@@ -67,15 +67,15 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetAll_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
+        public async Task GetAll_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
         {
             var expenseFilter = new ExpenseFilterDto();
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseHistory(expenseFilter))
-                .Throws(new InvalidOperationException("Database unavailable"));
+                .Setup(service => service.GetExpenseHistoryAsync(expenseFilter, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Database unavailable"));
 
-            var actionResult = _expenseController.GetAll(expenseFilter);
+            var actionResult = await _expenseController.GetAll(expenseFilter);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult);
             Assert.Equal(500, objectResult.StatusCode);
@@ -83,7 +83,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetSummary_WhenServiceSucceeds_ReturnsOkWithSummary()
+        public async Task GetSummary_WhenServiceSucceeds_ReturnsOkWithSummary()
         {
             var expenseFilter = new ExpenseFilterDto { Category = "Food" };
             var expectedSummary = new ExpenseSummaryDto
@@ -97,19 +97,19 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseSummary(expenseFilter))
-                .Returns(expectedSummary);
+                .Setup(service => service.GetExpenseSummaryAsync(expenseFilter, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(expectedSummary);
 
-            var actionResult = _expenseController.GetSummary(expenseFilter);
+            var actionResult = await _expenseController.GetSummary(expenseFilter);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult);
             Assert.Equal(200, okResult.StatusCode);
             Assert.Same(expectedSummary, okResult.Value);
-            _expenseServiceMock.Verify(service => service.GetExpenseSummary(expenseFilter), Times.Once);
+            _expenseServiceMock.Verify(service => service.GetExpenseSummaryAsync(expenseFilter, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public void GetSummary_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
+        public async Task GetSummary_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
         {
             var invalidFilter = new ExpenseFilterDto
             {
@@ -118,10 +118,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseSummary(invalidFilter))
-                .Throws(new ArgumentException("The 'from' date cannot be later than the 'to' date."));
+                .Setup(service => service.GetExpenseSummaryAsync(invalidFilter, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ArgumentException("The 'from' date cannot be later than the 'to' date."));
 
-            var actionResult = _expenseController.GetSummary(invalidFilter);
+            var actionResult = await _expenseController.GetSummary(invalidFilter);
 
             var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult);
             Assert.Equal(400, badRequestResult.StatusCode);
@@ -129,15 +129,15 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetSummary_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
+        public async Task GetSummary_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
         {
             var expenseFilter = new ExpenseFilterDto();
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseSummary(expenseFilter))
-                .Throws(new Exception("Unexpected failure"));
+                .Setup(service => service.GetExpenseSummaryAsync(expenseFilter, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new Exception("Unexpected failure"));
 
-            var actionResult = _expenseController.GetSummary(expenseFilter);
+            var actionResult = await _expenseController.GetSummary(expenseFilter);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult);
             Assert.Equal(500, objectResult.StatusCode);
@@ -145,7 +145,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Create_WhenRequestIsValid_ReturnsCreatedAtActionWithCreatedExpense()
+        public async Task Create_WhenRequestIsValid_ReturnsCreatedAtActionWithCreatedExpense()
         {
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -163,10 +163,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.CreateExpense(createExpenseRequest))
-                .Returns(createdExpense);
+                .Setup(service => service.CreateExpenseAsync(createExpenseRequest, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(createdExpense);
 
-            var actionResult = _expenseController.Create(createExpenseRequest);
+            var actionResult = await _expenseController.Create(createExpenseRequest);
 
             var createdResult = Assert.IsType<CreatedAtActionResult>(actionResult);
             Assert.Equal(201, createdResult.StatusCode);
@@ -177,7 +177,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Create_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
+        public async Task Create_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
         {
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -186,10 +186,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.CreateExpense(createExpenseRequest))
-                .Throws(new ArgumentException("Amount must be greater than zero."));
+                .Setup(service => service.CreateExpenseAsync(createExpenseRequest, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ArgumentException("Amount must be greater than zero."));
 
-            var actionResult = _expenseController.Create(createExpenseRequest);
+            var actionResult = await _expenseController.Create(createExpenseRequest);
 
             var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult);
             Assert.Equal(400, badRequestResult.StatusCode);
@@ -197,7 +197,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Create_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
+        public async Task Create_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
         {
             var createExpenseRequest = new CreateExpenseDto
             {
@@ -206,10 +206,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.CreateExpense(createExpenseRequest))
-                .Throws(new Exception("Database write error"));
+                .Setup(service => service.CreateExpenseAsync(createExpenseRequest, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new Exception("Database write error"));
 
-            var actionResult = _expenseController.Create(createExpenseRequest);
+            var actionResult = await _expenseController.Create(createExpenseRequest);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult);
             Assert.Equal(500, objectResult.StatusCode);
@@ -217,7 +217,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetById_WhenExpenseExists_ReturnsOkWithExpense()
+        public async Task GetById_WhenExpenseExists_ReturnsOkWithExpense()
         {
             var expectedExpense = new ExpenseDto
             {
@@ -229,10 +229,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.GetExpenseById(7))
-                .Returns(expectedExpense);
+                .Setup(service => service.GetExpenseByIdAsync(7, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(expectedExpense);
 
-            var actionResult = _expenseController.GetById(7);
+            var actionResult = await _expenseController.GetById(7);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult);
             Assert.Equal(200, okResult.StatusCode);
@@ -240,20 +240,20 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void GetById_WhenExpenseDoesNotExist_ReturnsNotFound()
+        public async Task GetById_WhenExpenseDoesNotExist_ReturnsNotFound()
         {
             _expenseServiceMock
-                .Setup(service => service.GetExpenseById(99))
-                .Returns((ExpenseDto?)null);
+                .Setup(service => service.GetExpenseByIdAsync(99, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((ExpenseDto?)null);
 
-            var actionResult = _expenseController.GetById(99);
+            var actionResult = await _expenseController.GetById(99);
 
             var notFoundResult = Assert.IsType<NotFoundResult>(actionResult);
             Assert.Equal(404, notFoundResult.StatusCode);
         }
 
         [Fact]
-        public void Update_WhenRequestIsValid_ReturnsOkWithUpdatedExpense()
+        public async Task Update_WhenRequestIsValid_ReturnsOkWithUpdatedExpense()
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -271,10 +271,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.UpdateExpense(5, updateExpenseRequest))
-                .Returns(updatedExpense);
+                .Setup(service => service.UpdateExpenseAsync(5, updateExpenseRequest, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(updatedExpense);
 
-            var actionResult = _expenseController.Update(5, updateExpenseRequest);
+            var actionResult = await _expenseController.Update(5, updateExpenseRequest);
 
             var okResult = Assert.IsType<OkObjectResult>(actionResult);
             Assert.Equal(200, okResult.StatusCode);
@@ -282,7 +282,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Update_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
+        public async Task Update_WhenServiceThrowsArgumentException_ReturnsBadRequestWithMessage()
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -291,10 +291,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.UpdateExpense(5, updateExpenseRequest))
-                .Throws(new ArgumentException("Amount must be greater than zero."));
+                .Setup(service => service.UpdateExpenseAsync(5, updateExpenseRequest, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ArgumentException("Amount must be greater than zero."));
 
-            var actionResult = _expenseController.Update(5, updateExpenseRequest);
+            var actionResult = await _expenseController.Update(5, updateExpenseRequest);
 
             var badRequestResult = Assert.IsType<BadRequestObjectResult>(actionResult);
             Assert.Equal(400, badRequestResult.StatusCode);
@@ -302,7 +302,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Update_WhenServiceThrowsKeyNotFoundException_ReturnsNotFoundWithMessage()
+        public async Task Update_WhenServiceThrowsKeyNotFoundException_ReturnsNotFoundWithMessage()
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -311,10 +311,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.UpdateExpense(99, updateExpenseRequest))
-                .Throws(new KeyNotFoundException("Expense with ID 99 not found."));
+                .Setup(service => service.UpdateExpenseAsync(99, updateExpenseRequest, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new KeyNotFoundException("Expense with ID 99 not found."));
 
-            var actionResult = _expenseController.Update(99, updateExpenseRequest);
+            var actionResult = await _expenseController.Update(99, updateExpenseRequest);
 
             var notFoundResult = Assert.IsType<NotFoundObjectResult>(actionResult);
             Assert.Equal(404, notFoundResult.StatusCode);
@@ -322,7 +322,7 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Update_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
+        public async Task Update_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
         {
             var updateExpenseRequest = new UpdateExpenseDto
             {
@@ -331,10 +331,10 @@ namespace Project.Tests.Controllers
             };
 
             _expenseServiceMock
-                .Setup(service => service.UpdateExpense(5, updateExpenseRequest))
-                .Throws(new Exception("Unexpected database error"));
+                .Setup(service => service.UpdateExpenseAsync(5, updateExpenseRequest, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new Exception("Unexpected database error"));
 
-            var actionResult = _expenseController.Update(5, updateExpenseRequest);
+            var actionResult = await _expenseController.Update(5, updateExpenseRequest);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult);
             Assert.Equal(500, objectResult.StatusCode);
@@ -342,23 +342,23 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Delete_WhenExpenseExists_ReturnsOk()
+        public async Task Delete_WhenExpenseExists_ReturnsOk()
         {
-            var actionResult = _expenseController.Delete(3);
+            var actionResult = await _expenseController.Delete(3);
 
             var okResult = Assert.IsType<OkResult>(actionResult);
             Assert.Equal(200, okResult.StatusCode);
-            _expenseServiceMock.Verify(service => service.DeleteExpenseById(3), Times.Once);
+            _expenseServiceMock.Verify(service => service.DeleteExpenseByIdAsync(3, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public void Delete_WhenServiceThrowsKeyNotFoundException_ReturnsNotFoundWithMessage()
+        public async Task Delete_WhenServiceThrowsKeyNotFoundException_ReturnsNotFoundWithMessage()
         {
             _expenseServiceMock
-                .Setup(service => service.DeleteExpenseById(404))
-                .Throws(new KeyNotFoundException("Expense with ID 404 not found."));
+                .Setup(service => service.DeleteExpenseByIdAsync(404, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new KeyNotFoundException("Expense with ID 404 not found."));
 
-            var actionResult = _expenseController.Delete(404);
+            var actionResult = await _expenseController.Delete(404);
 
             var notFoundResult = Assert.IsType<NotFoundObjectResult>(actionResult);
             Assert.Equal(404, notFoundResult.StatusCode);
@@ -366,17 +366,36 @@ namespace Project.Tests.Controllers
         }
 
         [Fact]
-        public void Delete_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
+        public async Task Delete_WhenServiceThrowsUnexpectedException_ReturnsInternalServerError()
         {
             _expenseServiceMock
-                .Setup(service => service.DeleteExpenseById(3))
-                .Throws(new Exception("Unexpected delete error"));
+                .Setup(service => service.DeleteExpenseByIdAsync(3, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new Exception("Unexpected delete error"));
 
-            var actionResult = _expenseController.Delete(3);
+            var actionResult = await _expenseController.Delete(3);
 
             var objectResult = Assert.IsType<ObjectResult>(actionResult);
             Assert.Equal(500, objectResult.StatusCode);
             Assert.Equal("An error occurred while deleting the expense.", GetErrorMessage(objectResult.Value));
+        }
+
+        [Fact]
+        public async Task GetAll_ForwardsCancellationTokenToService()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            var cancellationToken = cancellationTokenSource.Token;
+            var expenseFilter = new ExpenseFilterDto();
+
+            _expenseServiceMock
+                .Setup(service => service.GetExpenseHistoryAsync(expenseFilter, cancellationToken))
+                .ReturnsAsync(new List<ExpenseDto>());
+
+            var actionResult = await _expenseController.GetAll(expenseFilter, cancellationToken);
+
+            Assert.IsType<OkObjectResult>(actionResult);
+            _expenseServiceMock.Verify(
+                service => service.GetExpenseHistoryAsync(expenseFilter, cancellationToken),
+                Times.Once);
         }
 
         private static string? GetErrorMessage(object? responseValue)

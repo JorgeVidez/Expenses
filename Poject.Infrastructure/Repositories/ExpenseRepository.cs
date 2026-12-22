@@ -13,18 +13,18 @@ namespace Project.Infrastructure.Repositories
         {
             _dbContext = dbContext;
         }
-        public void AddExpense(Expense newExpense)
+        public async Task AddExpenseAsync(Expense newExpense, CancellationToken cancellationToken = default)
         {
-            _dbContext.Expenses.Add(newExpense);
-            _dbContext.SaveChanges();
+            await _dbContext.Expenses.AddAsync(newExpense, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        public IEnumerable<Expense> GetAllExpenses()
+        public async Task<IEnumerable<Expense>> GetAllExpensesAsync(CancellationToken cancellationToken = default)
         {
-            return _dbContext.Expenses.AsNoTracking().ToList();
+            return await _dbContext.Expenses.AsNoTracking().ToListAsync(cancellationToken);
         }
 
-        public IEnumerable<Expense> GetFilteredExpenses(string? category, DateTime? from, DateTime? to)
+        public async Task<IEnumerable<Expense>> GetFilteredExpensesAsync(string? category, DateTime? from, DateTime? to, CancellationToken cancellationToken = default)
         {
             IQueryable<Expense> expensesQuery = _dbContext.Expenses.AsNoTracking();
 
@@ -52,24 +52,24 @@ namespace Project.Infrastructure.Repositories
                 }
             }
 
-            return expensesQuery.ToList();
+            return await expensesQuery.ToListAsync(cancellationToken);
         }
 
-        public Expense? GetExpenseById(int expenseId)
+        public async Task<Expense?> GetExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default)
         {
-            return _dbContext.Expenses.FirstOrDefault(expense => expense.Id == expenseId);
+            return await _dbContext.Expenses.FirstOrDefaultAsync(expense => expense.Id == expenseId, cancellationToken);
         }
 
-        public void UpdateExpense(Expense expenseToUpdate)
+        public async Task UpdateExpenseAsync(Expense expenseToUpdate, CancellationToken cancellationToken = default)
         {
             _dbContext.Expenses.Update(expenseToUpdate);
-            _dbContext.SaveChanges();
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        public void DeleteExpense(Expense expenseToDelete)
+        public async Task DeleteExpenseAsync(Expense expenseToDelete, CancellationToken cancellationToken = default)
         {
             _dbContext.Expenses.Remove(expenseToDelete);
-            _dbContext.SaveChanges();
+            await _dbContext.SaveChangesAsync(cancellationToken);
         }
     }
 }

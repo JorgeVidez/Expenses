@@ -13,7 +13,7 @@ namespace Project.Application.Services
             _expenseRepository = expenseRepository;
         }
 
-        public ExpenseDto CreateExpense(CreateExpenseDto createExpenseRequest)
+        public async Task<ExpenseDto> CreateExpenseAsync(CreateExpenseDto createExpenseRequest, CancellationToken cancellationToken = default)
         {
             if (createExpenseRequest.Amount <= 0)
             {
@@ -36,7 +36,7 @@ namespace Project.Application.Services
                 Date = DateTime.Now,
                 Category = normalizedCategory
             };
-            _expenseRepository.AddExpense(newExpense);
+            await _expenseRepository.AddExpenseAsync(newExpense, cancellationToken);
 
             return new ExpenseDto
             {
@@ -47,9 +47,9 @@ namespace Project.Application.Services
                 Category = newExpense.Category
             };
         }
-        public IEnumerable<ExpenseDto> GetExpenseHistory(ExpenseFilterDto? filter = null)
+        public async Task<IEnumerable<ExpenseDto>> GetExpenseHistoryAsync(ExpenseFilterDto? filter = null, CancellationToken cancellationToken = default)
         {
-            var storedExpenses = GetExpensesByFilter(filter);
+            var storedExpenses = await GetExpensesByFilterAsync(filter, cancellationToken);
 
             return storedExpenses.Select(expense => new ExpenseDto
             {
@@ -61,9 +61,9 @@ namespace Project.Application.Services
             }).ToList();
         }
 
-        public ExpenseSummaryDto GetExpenseSummary(ExpenseFilterDto? filter = null)
+        public async Task<ExpenseSummaryDto> GetExpenseSummaryAsync(ExpenseFilterDto? filter = null, CancellationToken cancellationToken = default)
         {
-            var matchingExpenses = GetExpensesByFilter(filter).ToList();
+            var matchingExpenses = (await GetExpensesByFilterAsync(filter, cancellationToken)).ToList();
 
             var summaryByCategory = matchingExpenses
                 .GroupBy(expense => expense.Category, StringComparer.OrdinalIgnoreCase)
@@ -85,7 +85,7 @@ namespace Project.Application.Services
             };
         }
 
-        private IEnumerable<Expense> GetExpensesByFilter(ExpenseFilterDto? filter)
+        private async Task<IEnumerable<Expense>> GetExpensesByFilterAsync(ExpenseFilterDto? filter, CancellationToken cancellationToken)
         {
             if (filter?.From.HasValue == true && filter.To.HasValue && filter.From.Value > filter.To.Value)
             {
@@ -101,13 +101,13 @@ namespace Project.Application.Services
                 || filter?.To.HasValue == true;
 
             return hasActiveFilter
-                ? _expenseRepository.GetFilteredExpenses(normalizedCategory, filter!.From, filter.To)
-                : _expenseRepository.GetAllExpenses();
+                ? await _expenseRepository.GetFilteredExpensesAsync(normalizedCategory, filter!.From, filter.To, cancellationToken)
+                : await _expenseRepository.GetAllExpensesAsync(cancellationToken);
         }
 
-        public ExpenseDto? GetExpenseById(int expenseId)
+        public async Task<ExpenseDto?> GetExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default)
         {
-            var foundExpense = _expenseRepository.GetExpenseById(expenseId);
+            var foundExpense = await _expenseRepository.GetExpenseByIdAsync(expenseId, cancellationToken);
             if (foundExpense == null)
             {
                 return null;
@@ -122,7 +122,7 @@ namespace Project.Application.Services
             };
         }
 
-        public ExpenseDto UpdateExpense(int expenseId, UpdateExpenseDto updateExpenseRequest)
+        public async Task<ExpenseDto> UpdateExpenseAsync(int expenseId, UpdateExpenseDto updateExpenseRequest, CancellationToken cancellationToken = default)
         {
             if (updateExpenseRequest.Amount <= 0)
             {
@@ -134,7 +134,7 @@ namespace Project.Application.Services
                 throw new ArgumentException("Description cannot be empty.");
             }
 
-            var expenseToUpdate = _expenseRepository.GetExpenseById(expenseId);
+            var expenseToUpdate = await _expenseRepository.GetExpenseByIdAsync(expenseId, cancellationToken);
             if (expenseToUpdate == null)
             {
                 throw new KeyNotFoundException($"Expense with ID {expenseId} not found.");
@@ -146,7 +146,7 @@ namespace Project.Application.Services
                 ? "General"
                 : updateExpenseRequest.Category.Trim();
 
-            _expenseRepository.UpdateExpense(expenseToUpdate);
+            await _expenseRepository.UpdateExpenseAsync(expenseToUpdate, cancellationToken);
 
             return new ExpenseDto
             {
@@ -158,14 +158,14 @@ namespace Project.Application.Services
             };
         }
 
-        public void DeleteExpenseById(int expenseId)
+        public async Task DeleteExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default)
         {
-            var expenseToDelete = _expenseRepository.GetExpenseById(expenseId);
+            var expenseToDelete = await _expenseRepository.GetExpenseByIdAsync(expenseId, cancellationToken);
             if (expenseToDelete == null)
             {
                 throw new KeyNotFoundException($"Expense with ID {expenseId} not found.");
             }
-            _expenseRepository.DeleteExpense(expenseToDelete);
+            await _expenseRepository.DeleteExpenseAsync(expenseToDelete, cancellationToken);
         }
     }
 }

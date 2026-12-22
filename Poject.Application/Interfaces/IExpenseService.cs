@@ -5,14 +5,14 @@ namespace Project.Application.Interfaces
 {
     public interface IExpenseService
     {
-        ExpenseDto CreateExpense(CreateExpenseDto createExpenseRequest);
-        IEnumerable<ExpenseDto> GetExpenseHistory(ExpenseFilterDto? filter = null);
-        ExpenseSummaryDto GetExpenseSummary(ExpenseFilterDto? filter = null);
+        Task<ExpenseDto> CreateExpenseAsync(CreateExpenseDto createExpenseRequest, CancellationToken cancellationToken = default);
+        Task<IEnumerable<ExpenseDto>> GetExpenseHistoryAsync(ExpenseFilterDto? filter = null, CancellationToken cancellationToken = default);
+        Task<ExpenseSummaryDto> GetExpenseSummaryAsync(ExpenseFilterDto? filter = null, CancellationToken cancellationToken = default);
 
-        ExpenseDto? GetExpenseById(int expenseId);
+        Task<ExpenseDto?> GetExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default);
 
-        ExpenseDto UpdateExpense(int expenseId, UpdateExpenseDto updateExpenseRequest);
+        Task<ExpenseDto> UpdateExpenseAsync(int expenseId, UpdateExpenseDto updateExpenseRequest, CancellationToken cancellationToken = default);
 
-        void DeleteExpenseById(int expenseId);
+        Task DeleteExpenseByIdAsync(int expenseId, CancellationToken cancellationToken = default);
     }
 }

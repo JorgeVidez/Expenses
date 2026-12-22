@@ -19,11 +19,11 @@ namespace Project.Api.Controllers
             }
 
             [HttpGet]
-            public IActionResult GetAll([FromQuery] ExpenseFilterDto filter)
+            public async Task<IActionResult> GetAll([FromQuery] ExpenseFilterDto filter, CancellationToken cancellationToken = default)
             {
                 try
                 {
-                    var expenseHistory = _expenseService.GetExpenseHistory(filter);
+                    var expenseHistory = await _expenseService.GetExpenseHistoryAsync(filter, cancellationToken);
                     return Ok(expenseHistory);
                 }
                 catch (ArgumentException validationException)
@@ -37,11 +37,11 @@ namespace Project.Api.Controllers
             }
 
             [HttpGet("summary-by-category")]
-            public IActionResult GetSummary([FromQuery] ExpenseFilterDto filter)
+            public async Task<IActionResult> GetSummary([FromQuery] ExpenseFilterDto filter, CancellationToken cancellationToken = default)
             {
                 try
                 {
-                    var expenseSummary = _expenseService.GetExpenseSummary(filter);
+                    var expenseSummary = await _expenseService.GetExpenseSummaryAsync(filter, cancellationToken);
                     return Ok(expenseSummary);
                 }
                 catch (ArgumentException validationException)
@@ -55,12 +55,12 @@ namespace Project.Api.Controllers
             }
 
             [HttpPost]
-            public IActionResult Create(CreateExpenseDto createExpenseRequest)
+            public async Task<IActionResult> Create(CreateExpenseDto createExpenseRequest, CancellationToken cancellationToken = default)
             {
 
                 try
                 {
-                    var createdExpense = _expenseService.CreateExpense(createExpenseRequest);
+                    var createdExpense = await _expenseService.CreateExpenseAsync(createExpenseRequest, cancellationToken);
                     return CreatedAtAction(
                         nameof(GetById),
                         new { expenseId = createdExpense.Id },
@@ -82,9 +82,9 @@ namespace Project.Api.Controllers
             }
 
                 [HttpGet("{expenseId}")]
-                public IActionResult GetById(int expenseId)
+                public async Task<IActionResult> GetById(int expenseId, CancellationToken cancellationToken = default)
                 {
-                    var foundExpense = _expenseService.GetExpenseById(expenseId);
+                    var foundExpense = await _expenseService.GetExpenseByIdAsync(expenseId, cancellationToken);
                     if (foundExpense == null)
                     {
                         return NotFound();
@@ -93,11 +93,11 @@ namespace Project.Api.Controllers
                 }
 
             [HttpPut("{expenseId}")]
-            public IActionResult Update(int expenseId, UpdateExpenseDto updateExpenseRequest)
+            public async Task<IActionResult> Update(int expenseId, UpdateExpenseDto updateExpenseRequest, CancellationToken cancellationToken = default)
             {
                 try
                 {
-                    var updatedExpense = _expenseService.UpdateExpense(expenseId, updateExpenseRequest);
+                    var updatedExpense = await _expenseService.UpdateExpenseAsync(expenseId, updateExpenseRequest, cancellationToken);
                     return Ok(updatedExpense);
                 }
                 catch (ArgumentException validationException)
@@ -115,11 +115,11 @@ namespace Project.Api.Controllers
             }
 
             [HttpDelete("{expenseId}")]
-                public IActionResult Delete(int expenseId)
+                public async Task<IActionResult> Delete(int expenseId, CancellationToken cancellationToken = default)
                 {
                     try
                     {
-                        _expenseService.DeleteExpenseById(expenseId);
+                        await _expenseService.DeleteExpenseByIdAsync(expenseId, cancellationToken);
                         return Ok();
                     }
                     catch (KeyNotFoundException notFoundException)
