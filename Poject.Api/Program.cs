@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Project.Api.ExceptionHandlers;
 using Project.Application.Interfaces;
 using Project.Application.Services;
 using Project.Infrastructure.Data;
@@ -12,6 +13,8 @@ builder.Services.AddSwaggerGen();
 // 1. REGISTRAR SERVICIOS
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // 2. CONFIGURAR LA INYECCIÓN DE DEPENDENCIAS
 builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
@@ -23,6 +26,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(dbContextOptions =>
     dbContextOptions.UseSqlite(sqliteConnectionString, sqliteOptions => sqliteOptions.MigrationsAssembly("Project.Infrastructure")));
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
